@@ -1,0 +1,189 @@
+create database online_food_ordering;
+use online_food_ordering; 
+SHOW DATABASES;
+
+-- CUSTOMER TABLE
+CREATE TABLE Customer (
+    customer_id INT PRIMARY KEY AUTO_INCREMENT,
+    name VARCHAR(100) NOT NULL,
+    email VARCHAR(100) UNIQUE NOT NULL,
+    phone VARCHAR(15) CHECK (phone REGEXP '^[0-9]{10}$'),
+    address VARCHAR(255)
+);
+describe Customer;
+
+-- RESTAURANT TABLE
+CREATE TABLE Restaurant (
+    restaurant_id INT PRIMARY KEY AUTO_INCREMENT,
+    name VARCHAR(100) NOT NULL,
+    location VARCHAR(100),
+    contact_number VARCHAR(15)
+);
+describe Restaurant;
+
+-- MENU_ITEM TABLE
+CREATE TABLE Menu_Item (
+    item_id INT PRIMARY KEY AUTO_INCREMENT,
+    item_name VARCHAR(100) NOT NULL,
+    price DECIMAL(8,2) CHECK (price > 0),
+    restaurant_id INT,
+    FOREIGN KEY (restaurant_id) REFERENCES Restaurant(restaurant_id)
+);
+describe Menu_Item;
+
+-- ORDERS TABLE
+CREATE TABLE Orders (
+    order_id INT PRIMARY KEY AUTO_INCREMENT,
+    customer_id INT,
+    order_date DATE,
+    total_amount DECIMAL(10,2),
+    status VARCHAR(50) CHECK (status IN ('Pending', 'Delivered', 'Cancelled')),
+    FOREIGN KEY (customer_id) REFERENCES Customer(customer_id)
+);
+describe Orders;
+
+-- ORDER_DETAILS TABLE
+CREATE TABLE Order_Details (
+    order_detail_id INT PRIMARY KEY AUTO_INCREMENT,
+    order_id INT,
+    item_id INT,
+    quantity INT CHECK (quantity > 0),
+    subtotal DECIMAL(10,2),
+    FOREIGN KEY (order_id) REFERENCES Orders(order_id),
+    FOREIGN KEY (item_id) REFERENCES Menu_Item(item_id)
+);
+describe Order_Details;
+
+-- PAYMENT TABLE
+CREATE TABLE Payment (
+    payment_id INT PRIMARY KEY AUTO_INCREMENT,
+    order_id INT UNIQUE,
+    payment_date DATE,
+    payment_mode VARCHAR(50) CHECK (payment_mode IN ('Cash', 'Card', 'UPI')),
+    amount DECIMAL(10,2),
+    FOREIGN KEY (order_id) REFERENCES Orders(order_id)
+);
+describe Payment;
+
+INSERT INTO Customer (name, email, phone, address)
+VALUES
+('Aarav Mehta', 'aarav@gmail.com', '9876543210', 'Delhi'),
+('Neha Kapoor', 'neha@gmail.com', '9876501234', 'Mumbai'),
+('Rohan Singh', 'rohan@gmail.com', '9876512345', 'Chennai'),
+('Priya Sharma', 'priya@gmail.com', '9876523456', 'Kolkata'),
+('Aditya Verma', 'aditya@gmail.com', '9876534567', 'Pune');
+
+select *from Customer;
+
+INSERT INTO Restaurant (name, location, contact_number)
+VALUES
+('Pizza Palace', 'Delhi', '9898989898'),
+('Burger House', 'Mumbai', '9797979797'),
+('Sushi World', 'Bangalore', '9686868686'),
+('Taco Town', 'Hyderabad', '9787878787'),
+('Pasta Corner', 'Chennai', '9676767676');
+
+select *from Restaurant;
+
+INSERT INTO Menu_Item (item_name, price, restaurant_id)
+VALUES
+('Margherita Pizza', 299.00, 1),
+('Cheese Burst Pizza', 399.00, 1),
+('Veg Burger', 149.00, 2),
+('French Fries', 99.00, 2),
+('Sushi Roll', 499.00, 3),
+('Tempura', 299.00, 3),
+('Taco Supreme', 199.00, 4),
+('Guacamole Dip', 99.00, 4),
+('Spaghetti Carbonara', 349.00, 5),
+('Garlic Bread', 129.00, 5);
+
+select *from Menu_Item;
+
+INSERT INTO Orders (customer_id, order_date, total_amount, status)
+VALUES
+(1, '2025-10-25', 448.00, 'Delivered'),
+(2, '2025-10-26', 248.00, 'Pending'),
+(3, '2025-10-26', 798.00, 'Delivered'),
+(4, '2025-10-26', 298.00, 'Pending'),
+(5, '2025-10-27', 478.00, 'Delivered');
+
+select *from Orders;
+
+INSERT INTO Order_Details (order_id, item_id, quantity, subtotal)
+VALUES
+(1, 1, 1, 299.00),
+(1, 4, 1, 149.00),
+(2, 3, 1, 149.00),
+(2, 4, 1, 99.00),
+(3, 5, 2, 998.00),
+(3, 6, 1, 299.00),
+(4, 7, 1, 199.00),
+(4, 8, 1, 99.00),
+(5, 9, 1, 349.00),
+(5, 10, 1, 129.00);
+select *from Order_details;
+
+INSERT INTO Payment (order_id, payment_date, payment_mode, amount)
+VALUES
+(1, '2025-10-25', 'UPI', 448.00),
+(2, '2025-10-26', 'Card', 248.00),
+(3, '2025-10-26', 'Cash', 1297.00),
+(4, '2025-10-26', 'Card', 298.00),
+(5, '2025-10-27', 'UPI', 478.00);
+select *from Payment;
+
+show tables;
+
+SELECT Orders.order_id, Customer.name AS customer_name, Orders.total_amount
+FROM Orders
+JOIN Customer
+ON Orders.customer_id = Customer.customer_id
+WHERE Orders.status = 'Pending';
+
+SELECT Order_Details.order_id, Customer.name AS customer_name, Menu_Item.item_name, Order_Details.quantity, Order_Details.subtotal
+FROM Order_Detailsss
+JOIN Orders
+ON Order_Details.order_id = Orders.order_id
+JOIN Customer
+ON Orders.customer_id = Customer.customer_id
+JOIN Menu_Item
+ON Order_Details.item_id = Menu_Item.item_id;
+
+SELECT Customer.name AS customer_name, SUM(Order_Details.subtotal) AS total_spent
+FROM Customer
+JOIN Orders
+ON Customer.customer_id = Orders.customer_id
+JOIN Order_Details
+ON Orders.order_id = Order_Details.order_id
+GROUP BY Customer.name
+HAVING SUM(Order_Details.subtotal) > 400;
+
+SELECT Restaurant.name AS restaurant_name, SUM(Order_Details.subtotal) AS total_sales
+FROM Restaurant
+JOIN Menu_Item
+ON Restaurant.restaurant_id = Menu_Item.restaurant_id
+JOIN Order_Details
+ON Menu_Item.item_id = Order_Details.item_id
+GROUP BY Restaurant.name;
+
+-- Create a view for order summary
+CREATE OR REPLACE VIEW Order_Summary AS
+SELECT Orders.order_id, Customer.name AS customer_name, Orders.total_amount, Orders.status, Payment.payment_mode
+FROM Orders
+JOIN Customer
+ON Orders.customer_id = Customer.customer_id
+JOIN Payment
+ON Orders.order_id = Payment.order_id;
+
+-- Query the view
+SELECT * FROM Order_Summary; 
+
+-- Top 3 most expensive menu items
+SELECT item_name, price
+FROM Menu_Item
+ORDER BY price DESC
+LIMIT 3;
+
+SHOW TABLES;
+DESCRIBE Customer;
